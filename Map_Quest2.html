@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MapQuest Route Finder</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a38;
+    --accent: #ff6b2b;
+    --accent2: #ffb347;
+    --text: #e8e8f0;
+    --text-muted: #7878a0;
+    --success: #4ade80;
+    --error: #f87171;
+    --row-odd: #141420;
+    --row-even: #111118;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,107,43,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,107,43,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  /* Header */
+  header {
+    margin-bottom: 48px;
+    text-align: center;
+  }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .logo-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 12px;
+  }
+
+  h1 span {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--text-muted);
+    font-size: 15px;
+    font-weight: 300;
+  }
+
+  /* Form Card */
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 32px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .form-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), transparent);
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+
+  .input-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    pointer-events: none;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 14px 14px 44px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 15px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(255,107,43,0.12);
+  }
+
+  input[type="text"]::placeholder { color: var(--text-muted); opacity: 0.6; }
+
+  .api-key-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    margin-bottom: 24px;
+  }
+
+  .api-key-row .field-group { flex: 1; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 28px;
+    border-radius: 10px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    width: 100%;
+    justify-content: center;
+    font-size: 14px;
+    padding: 16px;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(255,107,43,0.35);
+  }
+
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Loading */
+  .loading {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 32px;
+    color: var(--text-muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+  }
+
+  .spinner {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Error */
+  .error-box {
+    display: none;
+    background: rgba(248,113,113,0.08);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 10px;
+    padding: 14px 18px;
+    color: var(--error);
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+
+  /* Results */
+  .results-section { display: none; }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Summary cards */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card:hover { border-color: var(--accent); }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s;
+  }
+
+  .stat-card:hover::after { transform: scaleX(1); }
+
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .stat-unit {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead {
+    background: var(--surface2);
+  }
+
+  th {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(42,42,56,0.6);
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  tbody tr:nth-child(odd) { background: var(--row-odd); }
+  tbody tr:nth-child(even) { background: var(--row-even); }
+
+  tbody tr:hover { background: var(--surface2); }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px; height: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .step-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .maneuver-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 100px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--accent2);
+    white-space: nowrap;
+  }
+
+  .dist-cell {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .time-cell {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--success);
+    white-space: nowrap;
+  }
+
+  /* Request/Response tables */
+  .param-key {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .param-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    word-break: break-all;
+  }
+
+  .tag-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+
+  .tag-ok { background: rgba(74,222,128,0.12); color: var(--success); border: 1px solid rgba(74,222,128,0.3); }
+  .tag-warn { background: rgba(255,179,71,0.12); color: var(--accent2); border: 1px solid rgba(255,179,71,0.3); }
+  .tag-err { background: rgba(248,113,113,0.12); color: var(--error); border: 1px solid rgba(248,113,113,0.3); }
+
+  /* History */
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+
+  .history-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    gap: 12px;
+  }
+
+  .history-item:hover { border-color: var(--accent); }
+
+  .history-route {
+    font-size: 14px;
+    font-weight: 500;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .history-meta {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    display: flex;
+    gap: 12px;
+  }
+
+  /* Map link */
+  .map-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-size: 13px;
+    text-decoration: none;
+    font-family: 'Space Mono', monospace;
+    transition: color 0.2s;
+  }
+
+  .map-link:hover { color: var(--accent2); }
+
+  /* Fuel estimate */
+  .fuel-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-style: italic;
+    margin-top: 4px;
+  }
+
+  /* Responsive table font */
+  @media (max-width: 600px) {
+    td, th { font-size: 11px; padding: 10px 12px; }
+    h1 { font-size: 26px; }
+    .summary-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-badge">MapQuest API</div>
+    <h1>Route <span>Finder</span></h1>
+    <p class="subtitle">Enter your API key, origin, and destination to get turn-by-turn directions</p>
+  </header>
+
+  <!-- Form -->
+  <div class="form-card">
+    <div class="api-key-row">
+      <div class="field-group" style="flex:1">
+        <label>MapQuest API Key</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔑</span>
+          <input type="text" id="apiKey" placeholder="Ca04kVNLR7kqwbv8v7qMJMPBVKAcPUey" />
+        </div>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="field-group">
+        <label>Starting Location</label>
+        <div class="input-wrap">
+          <span class="input-icon">📍</span>
+          <input type="text" id="origin" placeholder="e.g. New York, NY" />
+        </div>
+      </div>
+      <div class="field-group">
+        <label>Destination</label>
+        <div class="input-wrap">
+          <span class="input-icon">🏁</span>
+          <input type="text" id="destination" placeholder="e.g. Boston, MA" />
+        </div>
+      </div>
+    </div>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <button class="btn btn-primary" id="searchBtn" onclick="getDirections()">
+      🗺 Get Directions
+    </button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    Fetching route data from MapQuest…
+  </div>
+
+  <!-- Results -->
+  <div class="results-section" id="results">
+
+    <!-- Request Parameters Table -->
+    <div class="section-label">API Request Parameters</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th>Value</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody id="requestTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Summary Stats -->
+    <div class="section-label">Route Summary</div>
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <!-- API Response Table -->
+    <div class="section-label">API Response Data</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            <th>Value</th>
+          </tr>
+        </thead>
+        <tbody id="responseTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Turn-by-Turn Directions -->
+    <div class="section-label">Turn-by-Turn Directions</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Instruction</th>
+            <th>Maneuver</th>
+            <th>Distance</th>
+            <th>Est. Time</th>
+          </tr>
+        </thead>
+        <tbody id="directionsTable"></tbody>
+      </table>
+    </div>
+
+    <!-- Map Link -->
+    <div id="mapLinkWrap" style="margin-bottom: 40px;"></div>
+  </div>
+
+  <!-- Search History -->
+  <div id="historySection" style="display:none">
+    <div class="section-label">Search History</div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+</div>
+
+<script>
+  const history = [];
+
+  function showError(msg) {
+    const b = document.getElementById('errorBox');
+    b.textContent = msg;
+    b.style.display = 'block';
+  }
+
+  function hideError() {
+    document.getElementById('errorBox').style.display = 'none';
+  }
+
+  function secPerMin(secs) {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    if (m === 0) return `${s}s`;
+    return `${m}m ${s}s`;
+  }
+
+  function formatTime(totalSecs) {
+    const h = Math.floor(totalSecs / 3600);
+    const m = Math.floor((totalSecs % 3600) / 60);
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m} min`;
+  }
+
+  function formatDist(miles) {
+    return miles < 0.1 ? `${(miles * 5280).toFixed(0)} ft` : `${miles.toFixed(2)} mi`;
+  }
+
+  function maneuverLabel(type) {
+    const map = {
+      0:'Straight',1:'Slight Right',2:'Right',3:'Sharp Right',4:'Reverse',
+      5:'Sharp Left',6:'Left',7:'Slight Left',8:'Right U-turn',9:'Left U-turn',
+      10:'Right Merge',11:'Left Merge',12:'Right On-Ramp',13:'Left On-Ramp',
+      14:'Right Off-Ramp',15:'Left Off-Ramp',16:'Right Fork',17:'Left Fork',
+      18:'Straight Fork',19:'Take Ferry',20:'Take Roundabout',21:'High-speed Entry',
+      22:'High-speed Exit',23:'Street name change',24:'Take Exit',25:'Destination'
+    };
+    return map[type] || `Type ${type}`;
+  }
+
+  async function getDirections() {
+    hideError();
+    const apiKey = document.getElementById('apiKey').value.trim();
+    const origin = document.getElementById('origin').value.trim();
+    const dest   = document.getElementById('destination').value.trim();
+
+    if (!apiKey) { showError('Please enter your MapQuest API key.'); return; }
+    if (!origin) { showError('Please enter a starting location.'); return; }
+    if (!dest)   { showError('Please enter a destination.'); return; }
+
+    const btn = document.getElementById('searchBtn');
+    btn.disabled = true;
+    document.getElementById('loading').style.display = 'flex';
+    document.getElementById('results').style.display = 'none';
+
+    const url = `https://www.mapquestapi.com/directions/v2/route?key=${encodeURIComponent(apiKey)}&from=${encodeURIComponent(origin)}&to=${encodeURIComponent(dest)}&outFormat=json&ambiguities=ignore&routeType=fastest&doReverseGeocode=false&enhancedNarrative=false&avoidTimedConditions=false`;
+
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+
+      document.getElementById('loading').style.display = 'none';
+      btn.disabled = false;
+
+      const status = data.info?.statuscode;
+      if (status !== 0) {
+        const msgs = { 402:'Invalid API key or key not authorized.', 403:'API key is forbidden.', 500:'Route not found. Check location names.', 601:'Route not found between locations.', 602:'Could not geocode one of the locations.' };
+        showError(msgs[status] || `MapQuest API error (code ${status}): ${data.info?.messages?.join(', ') || 'Unknown error'}`);
+        return;
+      }
+
+      renderResults(data, apiKey, origin, dest, url);
+      addToHistory(origin, dest, data);
+
+    } catch(e) {
+      document.getElementById('loading').style.display = 'none';
+      btn.disabled = false;
+      showError('Network error: ' + e.message + '. Make sure your API key and locations are correct.');
+    }
+  }
+
+  function renderResults(data, apiKey, origin, dest, url) {
+    const route = data.route;
+    const legs  = route.legs?.[0];
+    const maneuvers = legs?.maneuvers || [];
+
+    // ---- Request Table ----
+    const reqRows = [
+      ['key',       apiKey.slice(0,8)+'…'+apiKey.slice(-4), 'MapQuest API consumer key'],
+      ['from',      origin,  'Starting location / origin address'],
+      ['to',        dest,    'Destination address'],
+      ['outFormat', 'json',  'Response format'],
+      ['routeType', 'fastest','Routing algorithm preference'],
+      ['ambiguities','ignore','Handle ambiguous location names'],
+      ['units',     'm (miles)','Unit system for distances'],
+    ];
+    document.getElementById('requestTable').innerHTML = reqRows.map(([k,v,d]) =>
+      `<tr><td class="param-key">${k}</td><td class="param-val">${v}</td><td style="color:var(--text-muted);font-size:12px;">${d}</td></tr>`
+    ).join('');
+
+    // ---- Summary Cards ----
+    const totalDist = route.distance || 0;
+    const totalTime = route.time || 0;
+    const totalMiles = totalDist.toFixed(2);
+    const totalKm = (totalDist * 1.60934).toFixed(2);
+    const fuelEst = (totalDist / 28).toFixed(2); // assume 28mpg avg
+    const cards = [
+      ['Total Distance', totalMiles, 'miles'],
+      ['Kilometers',     totalKm,    'km'],
+      ['Travel Time',    formatTime(totalTime), ''],
+      ['Turn Count',     maneuvers.length, 'steps'],
+      ['Fuel Est.',      fuelEst, 'gallons @ 28mpg'],
+      ['Fuel Cost Est.', `$${(fuelEst * 3.5).toFixed(2)}`, 'at $3.50/gal'],
+    ];
+    document.getElementById('summaryGrid').innerHTML = cards.map(([l,v,u]) =>
+      `<div class="stat-card"><div class="stat-label">${l}</div><div class="stat-value">${v}</div><div class="stat-unit">${u}</div></div>`
+    ).join('');
+
+    // ---- Response Table ----
+    const statusCode = data.info.statuscode;
+    const statusTag = statusCode === 0
+      ? `<span class="tag-badge tag-ok">200 OK</span>`
+      : `<span class="tag-badge tag-err">${statusCode}</span>`;
+
+    const bbox = route.boundingBox;
+    const bboxStr = bbox
+      ? `UL(${bbox.ul?.lat?.toFixed(4)}, ${bbox.ul?.lng?.toFixed(4)}) — LR(${bbox.lr?.lat?.toFixed(4)}, ${bbox.lr?.lng?.toFixed(4)})`
+      : 'N/A';
+
+    const hasHighways = maneuvers.some(m => m.attributes & 1);
+    const hasTolls    = route.hasTollRoad || false;
+    const hasFerry    = route.hasFerry || false;
+
+    const respRows = [
+      ['info.statuscode',         statusTag],
+      ['info.messages',           (data.info.messages?.join(', ') || 'None')],
+      ['route.sessionId',         route.sessionId || 'N/A'],
+      ['route.realTime',          route.realTime >= 0 ? `${route.realTime}s` : 'N/A'],
+      ['route.distance',          `${totalMiles} mi (${totalKm} km)`],
+      ['route.time',              `${totalTime} sec (${formatTime(totalTime)})`],
+      ['route.formattedTime',     route.formattedTime || 'N/A'],
+      ['route.hasHighway',        hasHighways ? `<span class="tag-badge tag-warn">YES</span>` : `<span class="tag-badge tag-ok">NO</span>`],
+      ['route.hasTollRoad',       hasTolls    ? `<span class="tag-badge tag-warn">YES</span>` : `<span class="tag-badge tag-ok">NO</span>`],
+      ['route.hasFerry',          hasFerry    ? `<span class="tag-badge tag-warn">YES</span>` : `<span class="tag-badge tag-ok">NO</span>`],
+      ['route.boundingBox',       bboxStr],
+      ['route.legs[0].maneuvers.length', maneuvers.length],
+      ['route.fuelUsed',          route.fuelUsed ? `${route.fuelUsed.toFixed(3)} gal` : 'N/A'],
+    ];
+    document.getElementById('responseTable').innerHTML = respRows.map(([k,v]) =>
+      `<tr><td class="param-key">${k}</td><td class="param-val">${v}</td></tr>`
+    ).join('');
+
+    // ---- Directions Table ----
+    document.getElementById('directionsTable').innerHTML = maneuvers.map((m, i) => {
+      const narrative = m.narrative || '—';
+      const mType = m.type ?? '—';
+      const mLabel = maneuverLabel(mType);
+      const dist = m.distance !== undefined ? formatDist(m.distance) : '—';
+      const time = m.time !== undefined ? secPerMin(m.time) : '—';
+      return `<tr>
+        <td><span class="step-num">${i+1}</span></td>
+        <td class="step-cell"><span style="font-size:13px;">${narrative}</span></td>
+        <td><span class="maneuver-badge">${mLabel}</span></td>
+        <td class="dist-cell">${dist}</td>
+        <td class="time-cell">${time}</td>
+      </tr>`;
+    }).join('');
+
+    // ---- Map Link ----
+    const mapsUrl = `https://www.mapquest.com/directions/from/${encodeURIComponent(origin)}/to/${encodeURIComponent(dest)}`;
+    document.getElementById('mapLinkWrap').innerHTML =
+      `<a class="map-link" href="${mapsUrl}" target="_blank" rel="noopener">🌐 View full route on MapQuest →</a>`;
+
+    document.getElementById('results').style.display = 'block';
+  }
+
+  function addToHistory(origin, dest, data) {
+    const route = data.route;
+    const entry = {
+      origin, dest,
+      distance: (route.distance || 0).toFixed(2),
+      time: formatTime(route.time || 0),
+      ts: new Date().toLocaleTimeString()
+    };
+    history.unshift(entry);
+
+    const section = document.getElementById('historySection');
+    const list    = document.getElementById('historyList');
+    section.style.display = 'block';
+
+    list.innerHTML = history.slice(0, 5).map((h, i) =>
+      `<div class="history-item" onclick="document.getElementById('origin').value='${h.origin}';document.getElementById('destination').value='${h.dest}'">
+        <div class="history-route">📍 ${h.origin} → 🏁 ${h.dest}</div>
+        <div class="history-meta">
+          <span>${h.distance} mi</span>
+          <span>${h.time}</span>
+          <span>${h.ts}</span>
+        </div>
+      </div>`
+    ).join('');
+  }
+
+  // Allow Enter key
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') getDirections();
+  });
+</script>
+</body>
+</html>
